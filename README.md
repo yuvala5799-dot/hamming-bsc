@@ -4,6 +4,12 @@ Each 256-bit packet is split into 64 blocks of 4 bits. Each block is encoded int
 
 ## How to run
 
+**In the browser (no installation):** open the notebook in Google Colab and choose *Runtime → Run all*. It downloads this repository and runs every task, question and the bonus.
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/yuvala5799-dot/hamming-bsc/blob/main/hamming_bsc.ipynb)
+
+**On your own computer:**
+
 ```sh
 pip install -r requirements.txt
 python test_hamming74.py   # Task 1: verify the encoder and decoder (prints a table)
@@ -11,7 +17,11 @@ pytest                     # same checks, run as tests
 python simulate.py         # Task 2: simulate N = 10,000 packets for 15 values of p -> results.csv
 python plot.py             # Task 3: draw the figure from results.csv -> figure.png
 python ratio_plot.py       # extra: ratio Hamming/uncoded vs. p -> figure_ratio.png
+python test_hamming15_11.py  # Bonus: verify the Hamming(15,11) encoder and decoder
+python plot.py --bonus       # Bonus: the Task 3 figure with Hamming(15,11) added -> figure_bonus.png
 ```
+
+`simulate.py` already simulates Hamming(15,11) as well, so `results.csv` contains the bonus columns.
 
 ## Files
 
@@ -22,7 +32,9 @@ python ratio_plot.py       # extra: ratio Hamming/uncoded vs. p -> figure_ratio.
 | `simulate.py` | Task 2: BSC channel, uncoded and coded packet simulation, theory formulas |
 | `plot.py` | Task 3: figure of recovered packets vs. p (simulation markers, theory lines) |
 | `ratio_plot.py` | Extra figure: ratio of recovered packets (Hamming / uncoded) vs. p, with the 1.75x cost line |
-| `hamming_bsc.ipynb` | Colab notebook that runs Tasks 1-3 |
+| `hamming15_11.py` | Bonus: G, H, R matrices and syndrome decoder for Hamming(15,11) |
+| `test_hamming15_11.py` | Bonus verification: 2048 data words x (no error \+ 15 single-bit errors) |
+| `hamming_bsc.ipynb` | Colab notebook that walks through the whole assignment: Tasks 1-3, Questions 1-3 and the bonus |
 
 ## Task 1: encoder and decoder
 
@@ -76,6 +88,19 @@ With Hamming(7,4), a single error in a block is corrected, so a packet is lost o
 
 The decoder assumes at most one error per block: it reads the syndrome as the position of the error and flips that bit. With two errors at positions i and j, the syndrome equals the XOR of the two position numbers, i ⊕ j. That is always a third position, never 0 and never i or j, so the decoder flips a bit that was correct. The block ends up with three wrong bits and decodes to a different, valid codeword. The data is wrong, and nothing signals the failure.
 
+**Concrete example** (output of the Question 2 cell in `hamming_bsc.ipynb`): data `1011`, with bits 1 and 2 flipped by the channel.
+
+| Step | Bits (positions 1..7: p1 p2 d1 p3 d2 d3 d4) |
+| :---- | :---- |
+| Data d | `1 0 1 1` |
+| Sent codeword x = G·d | `0 1 1 0 0 1 1` |
+| Received r (bits 1 and 2 flipped) | `1 0 1 0 0 1 1` |
+| Syndrome z = H·r | `1 1 0` → position 3 (1 ⊕ 2 = 3) |
+| Decoder flips bit 3 | `1 0 0 0 0 1 1` (now bits 1, 2 and 3 are wrong) |
+| Decoded data | `0 0 1 1` instead of `1 0 1 1` |
+
+The syndrome points to bit 3, which was correct. After the flip, the block is the valid codeword of `0011`, so the decoder outputs wrong data and no check fails.
+
 **Conclusion:** Hamming(7,4) corrects any single error in a block, but two errors always produce wrong data, and the decoder cannot detect them. This is why the coded curve falls once two errors per block become likely. The problem can be reduced by adding an eighth bit to each block, an overall parity bit (extended Hamming(8,4)). It lets the decoder detect two errors, although not correct them, so the receiver can ask for the packet to be resent.
 
 ### Question 3: longer packets (k \= 1024\)
@@ -101,6 +126,10 @@ longer packets hurt both methods, but they hurt uncoded more, so the longer the 
 ### Bonus: Hamming(15,11)
 
 Hamming(15,11) uses the same idea as Hamming(7,4) with a bigger block: 4 parity bits protect 11 data bits, and it still corrects one error per block. Because 256 is not divisible by 11, each packet is padded with 8 zero bits to 24 blocks, so 360 bits are sent, against 448 for Hamming(7,4).
+
+![Recovered packets vs. p, with Hamming(15,11) added](figure_bonus.png)
+
+Same simulation and theory as the Task 3 figure, with Hamming(15,11) added (green): markers are the simulation (N = 10,000 packets per p), lines are the theory $[(1-p)^{15} + 15p(1-p)^{14}]^{24}$.
 
 The two codes trade cost against robustness:
 

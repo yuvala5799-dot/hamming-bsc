@@ -77,7 +77,13 @@ def decode_blocks(received):
     z = syndromes(corrected)
     position = z @ _SYNDROME_WEIGHTS          # 0 means no error detected, else 1..7
     rows = np.nonzero(position)[0]            # returns the indices of the entries that aren't 0.
-    corrected[rows, position[rows] - 1] ^= 1  # flip the bit the syndrome points to
+    # Flip the bit the syndrome points to, in all erroneous blocks at once (NumPy fancy indexing):
+    #   rows                -> the blocks with a nonzero syndrome, e.g. [0, 5]
+    #   position[rows] - 1  -> the bit to flip in each of those blocks, as a 0-based column, e.g. [2, 6]
+    # The two index arrays are paired element by element, so this flips corrected[0, 2] and
+    # corrected[5, 6]. "^= 1" is XOR with 1, which flips a bit (0 -> 1, 1 -> 0).
+    # Blocks with syndrome 0 are not in rows, so they are left unchanged.
+    corrected[rows, position[rows] - 1] ^= 1
     return (corrected @ R.T) % 2
 
 
